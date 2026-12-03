@@ -18,6 +18,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Project agent orchestration
 
+When starting or resuming work after a context reset, read `docs/SESSION_HANDOFF.md` before planning or editing. Do not ask the user to repeat setup already recorded there; verify the documented state against the repository and continue from the next action.
+
 This repository uses a two-agent workflow:
 
 - **Codex (lead agent):** product planning, requirements, task breakdown, architecture decisions, code review, verification, and release checks.

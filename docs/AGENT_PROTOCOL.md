@@ -32,6 +32,8 @@ Use support agents only for isolated work that does not overlap with Antigravity
 
 ## Shared communication
 
+After a context reset, read `docs/SESSION_HANDOFF.md` first. It is the durable project state and must be updated when the active blocker, deployment state, or next action changes.
+
 The filesystem and Git history are the shared coordination channel:
 
 ```text
