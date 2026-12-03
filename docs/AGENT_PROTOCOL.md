@@ -36,6 +36,7 @@ The filesystem and Git history are the shared coordination channel:
 
 ```text
 docs/PRODUCT_BRIEF.md       product goals and decisions
+docs/PROJECT_RETROSPECTIVE.md milestone failures, successes, and evidence
 tasks/QUEUE.md              current task queue and status
 tasks/active/               one complete task specification per active task
 tasks/inbox/                optional requests from Codex to Antigravity
@@ -66,3 +67,7 @@ An implementation is not complete when the code merely exists. Codex must inspec
 Never commit `.env.local`, database passwords, Supabase secret keys, Vercel tokens, or OAuth codes. Never place secrets in task reports, screenshots, logs, or support-agent prompts. Only the user may type passwords, OTPs, or secret/service-role keys. Codex may register a previously confirmed project URL and publishable key in Vercel, but must not expose the value in chat or commit it. Before acceptance, verify `.env*` is ignored and inspect the staged diff for secrets.
 
 Support agents may write only inside their explicitly assigned asset scope, normally `public/assets/`. They must not modify application code, configuration, environment files, or deployment settings. Asset reports must include source/licence or generation provenance, dimensions, format, and exact output paths.
+
+## Project-end learning loop
+
+At the end of every meaningful milestone, Codex completes `docs/PROJECT_RETROSPECTIVE.md` with evidence. Reusable, validated lessons are promoted to the `web-project-quality` skill at `C:\Users\rudck\.agents\skills\web-project-quality\references\lessons.md`; project-specific details remain in the repository. Do not promote secrets, private identifiers, one-off guesses, or unverified opinions.
