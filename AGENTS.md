@@ -15,3 +15,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Project agent orchestration
+
+This repository uses a two-agent workflow:
+
+- **Codex (lead agent):** product planning, requirements, task breakdown, architecture decisions, code review, verification, and release checks.
+- **Antigravity (implementation agent):** implement the assigned task, run local checks, and report changed files and test results.
+- **Sub-agents:** handle isolated support work such as image assets, icons, copy, or research only when explicitly assigned in a task.
+
+Before changing code, read `docs/AGENT_PROTOCOL.md` and the active task in `tasks/QUEUE.md`.
+
+Do not start unrelated work. Only modify files listed in the task's write scope. Antigravity must work on an assigned task branch and must not push directly to `main`. When implementation is complete, update the task status, add a result report under `tasks/outbox/`, and commit the changes with the task ID in the commit message. Codex reviews the branch and owns the final merge to `main`.
