@@ -44,21 +44,17 @@
 
 ## 현재 오케스트레이션 상태와 다음 작업
 
-- Orca runtime은 ready/reachable/connected 상태로 확인되었다.
-- Antigravity가 설치·등록되어 있고 Chat은 Agy/Gemini 백엔드를 사용한다.
-- 별도 `gemini` 에이전트 항목은 없으며 Antigravity를 통해 연결하는 구조다.
-- 프로젝트 저장소는 Orca에 `work`로 등록되어 있다.
-- 프로젝트 worktree 생성 시 마지막 오류는 `spawn git ENOENT`였다. Orca가 실행될 당시 Git 경로를 찾지 못한 것이 원인이다.
-- 해결 조치로 사용자 PATH에 `C:\Program Files\Git\cmd`를 추가했다. 이미 실행 중인 Orca에는 이전 환경이 남아 있을 수 있다.
+- Orca runtime은 재시작 후 ready/reachable/connected 상태로 확인되었다.
+- `work` 저장소와 기본 worktree가 Orca에 정상 등록되어 있다.
+- Antigravity 터미널 세션이 `work` worktree에 등록되어 있고, 고유 테스트 `DIRECT_ORCHESTRATION_TEST_8F3K`에 `ANTIGRAVITY_ACK_8F3K`로 응답했다.
+- 별도 `gemini` 에이전트 항목은 없으며 Antigravity가 Agy/Gemini 백엔드를 사용하는 구조다.
+- 이전 `spawn git ENOENT` 문제는 Git PATH 추가 후 Orca 재시작으로 해소되었다.
 
 다음 재개 순서:
 
-1. Orca를 완전히 종료 후 다시 실행해 PATH를 갱신한다.
-2. `orca status --json`으로 runtime과 Antigravity 상태를 확인한다.
-3. `orca worktree list --json`과 `orca agent list --json`으로 이전 시도가 남았는지 먼저 확인한다.
-4. 남은 것이 없을 때만 `main` 기준 Antigravity worktree/세션을 생성한다.
-5. launch 결과가 `unknown`이면 즉시 재실행하지 말고 operation ID로 상태를 먼저 확인한다.
-6. 제품 요구사항이 정해진 뒤에만 첫 작업 파일을 `tasks/active/`에 만들고 구현을 요청한다.
+1. 새 컨텍스트에서는 `orca status --json`, `orca worktree list --json`, `orca agent list --json`으로 상태만 확인한다.
+2. Antigravity 세션이 이미 있으면 중복 생성하지 않고 기존 세션에 작업을 보낸다.
+3. 제품 요구사항이 정해진 뒤에만 첫 작업 파일을 `tasks/active/`에 만들고 구현을 요청한다.
 
 예상 작업 명령의 핵심 인자:
 
