@@ -29,6 +29,9 @@ export interface OriginalLanguageResearchProvider {
 }
 
 export interface SongDiscoveryRequest {
+  /** Optional explicit passage ID (e.g., "psalm-23", "john-15"). */
+  passageId?: string;
+  /** Passage reference string (e.g., "요한복음 15:1–8 (John 15:1–8)"). */
   passageReference: string;
   keywords: KeywordStructure;
   maxCandidates: number;
@@ -82,19 +85,93 @@ export function createLocalResearchProvider(
   };
 }
 
+export function normalizePassageLookupKey(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[–—]/g, "-")
+    .replace(/\s+/g, " ");
+}
+
+export interface LocalSongDiscoveryOptions {
+  /**
+   * Optional normalized-or-raw passage reference aliases mapping to a key in
+   * `discoveryByPassageId` (e.g., "요한복음 15:1–8 (john 15:1–8)" -> "john-15").
+   */
+  passageIdByReference?: Record<string, string>;
+}
+
 /**
  * Local fixture boundary for the 100-candidate collection and top-5 ranking flow.
  * External catalog connectors must supply metadata and links only (never lyrics).
+ *
+ * Invariant: `discoverSongs(request)` resolves deterministically from
+ * `request.passageId` or `request.passageReference` (exact or normalized key /
+ * alias lookup). On an unrecognized passage it MUST return an empty result
+ * rather than falling back to another passage's fixture pool.
  */
 export function createLocalSongDiscoveryProvider(
-  discoveryByPassageId: Record<string, SongDiscoveryResult>
+  discoveryByPassageId: Record<string, SongDiscoveryResult>,
+  options: LocalSongDiscoveryOptions = {}
 ): SongDiscoveryProvider {
+  const normalizedFixtures = new Map<string, SongDiscoveryResult>();
+  for (const [key, result] of Object.entries(discoveryByPassageId)) {
+    normalizedFixtures.set(normalizePassageLookupKey(key), result);
+  }
+
+  const normalizedAliases = new Map<string, string>();
+  if (options.passageIdByReference) {
+    for (const [reference, passageId] of Object.entries(
+      options.passageIdByReference
+    )) {
+      normalizedAliases.set(
+        normalizePassageLookupKey(reference),
+        normalizePassageLookupKey(passageId)
+      );
+    }
+  }
+
+  const resolveDiscoveryResult = (
+    request: SongDiscoveryRequest
+  ): SongDiscoveryResult | undefined => {
+    const candidateKeys: string[] = [];
+
+    if (request.passageId) {
+      candidateKeys.push(request.passageId);
+    }
+    if (request.passageReference) {
+      candidateKeys.push(request.passageReference);
+    }
+
+    for (const rawKey of candidateKeys) {
+      if (Object.prototype.hasOwnProperty.call(discoveryByPassageId, rawKey)) {
+        return discoveryByPassageId[rawKey];
+      }
+
+      const normalizedKey = normalizePassageLookupKey(rawKey);
+      const directMatch = normalizedFixtures.get(normalizedKey);
+      if (directMatch) {
+        return directMatch;
+      }
+
+      const aliasedId = normalizedAliases.get(normalizedKey);
+      if (aliasedId) {
+        const aliasedMatch = normalizedFixtures.get(aliasedId);
+        if (aliasedMatch) {
+          return aliasedMatch;
+        }
+      }
+    }
+
+    return undefined;
+  };
+
   return {
     id: "local-fixture-song-catalog",
     displayName: "Local Fixture Song Metadata Stub (No Lyrics Stored)",
     isFixtureOnly: true,
     async discoverSongs(request) {
-      const matched = Object.values(discoveryByPassageId)[0];
+      const matched = resolveDiscoveryResult(request);
       if (matched) {
         return matched;
       }

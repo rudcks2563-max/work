@@ -1178,19 +1178,35 @@ export const localFixtureResearchProvider = createLocalResearchProvider({
   "john-15": JOHN_15_STUDY,
 });
 
-export const localFixtureSongProvider = createLocalSongDiscoveryProvider({
-  "psalm-23": {
-    catalogSourcePlaceholder:
-      "Catalog Placeholder: Local Fixture Song Metadata Index (Up to 100 Candidates Target)",
-    candidatePoolTargetCount: PLANNER_POLICY.candidatePoolTargetCount,
-    candidatePool: PSALM_23_CANDIDATE_POOL,
-    recommendations: PSALM_23_RECOMMENDATIONS,
+export const localFixtureSongProvider = createLocalSongDiscoveryProvider(
+  {
+    "psalm-23": {
+      catalogSourcePlaceholder:
+        "Catalog Placeholder: Local Fixture Song Metadata Index (Up to 100 Candidates Target)",
+      candidatePoolTargetCount: PLANNER_POLICY.candidatePoolTargetCount,
+      candidatePool: PSALM_23_CANDIDATE_POOL,
+      recommendations: PSALM_23_RECOMMENDATIONS,
+    },
+    "john-15": {
+      catalogSourcePlaceholder:
+        "Catalog Placeholder: Local Fixture Song Metadata Index (Up to 100 Candidates Target)",
+      candidatePoolTargetCount: PLANNER_POLICY.candidatePoolTargetCount,
+      candidatePool: JOHN_15_CANDIDATE_POOL,
+      recommendations: JOHN_15_RECOMMENDATIONS,
+    },
   },
-  "john-15": {
-    catalogSourcePlaceholder:
-      "Catalog Placeholder: Local Fixture Song Metadata Index (Up to 100 Candidates Target)",
-    candidatePoolTargetCount: PLANNER_POLICY.candidatePoolTargetCount,
-    candidatePool: JOHN_15_CANDIDATE_POOL,
-    recommendations: JOHN_15_RECOMMENDATIONS,
-  },
-});
+  {
+    passageIdByReference: {
+      "시편 23:1–6 (Psalm 23:1–6)": "psalm-23",
+      "시편 23:1–6": "psalm-23",
+      "시편 23편": "psalm-23",
+      "Psalm 23:1–6": "psalm-23",
+      "Psalm 23": "psalm-23",
+      "요한복음 15:1–8 (John 15:1–8)": "john-15",
+      "요한복음 15:1–8": "john-15",
+      "요한복음 15장": "john-15",
+      "John 15:1–8": "john-15",
+      "John 15": "john-15",
+    },
+  }
+);
