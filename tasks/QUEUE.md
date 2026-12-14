@@ -6,9 +6,12 @@ Codex is the lead and assigns tasks here. Antigravity works only on a task marke
 
 ### TASK-20261214-001 — Build the worship message planner MVP shell
 
-- Status: ready
+- Status: ready-for-review
 - Owner: Antigravity
-- Branch: `codex/task-20261214-001`
+- Branch: `rudcks2563-max/task-20261214-001` (assigned: `codex/task-20261214-001`)
+- Claimed: 2026-12-14 10:37 Asia/Seoul
+- Implementation Commit: `cc7499b`
+- Outbox Report: `tasks/outbox/TASK-20261214-001.md`
 - Specification: `tasks/active/TASK-20261214-001.md`
 - Scope: planner UI, typed domain model, local fixtures, and responsive review panels
 - Next gate: Antigravity claims the task, implements on the task branch, and reports lint/build results
