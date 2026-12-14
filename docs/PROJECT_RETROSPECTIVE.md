@@ -6,7 +6,7 @@ Use this document at the end of each feature, milestone, or release. Keep it fac
 
 - Name: Live lexical research and external song discovery adapters
 - Date: 2026-12-14
-- Commit or tag: TASK-20261214-002 merge commit (local, pending push)
+- Commit or tag: `58cba3f` (pushed to `origin/main`)
 - Reviewer: Codex
 
 ## Outcome
