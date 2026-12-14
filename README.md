@@ -1,53 +1,34 @@
-This is a Next.js project configured for deployment on Vercel and data/auth integration with Supabase.
+# Praise Message Planner
 
-## Getting started
-
-1. Copy `.env.example` to `.env.local` and add the Supabase project URL and publishable key.
-2. Start the development server:
-
-```bash
-npm run dev
-```
-
-3. Verify a production build before deploying:
-
-```bash
-npm run build
-```
-
-The `supabase/` directory contains the local Supabase CLI configuration. Link it to a remote project with `npx supabase login` and `npx supabase link` when the project is created.
+A Next.js App Router worship message planner connecting passage study (`개역개정` reference standard), AI-assisted Hebrew/Greek lexical review, a `1 Primary + 2 Supporting` keyword structure, external worship-song metadata discovery, isolated team custom songs, and service flow planning.
 
 ## Getting Started
 
-First, run the development server:
+1. Copy `.env.example` to `.env.local` and fill in your environment values:
+   - Public Supabase settings: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+   - Server-only research & search providers:
+     - `OPENAI_API_KEY` (required for live `POST /api/planner/original-study`)
+     - `OPENAI_RESEARCH_MODEL` (optional; defaults to `gpt-4.1-mini`)
+     - `TAVILY_API_KEY` (required for live `POST /api/planner/song-discovery`)
+2. Install dependencies if needed and start the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+3. Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Provider Boundaries & Safe Defaults
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **No-key fallback:** When `OPENAI_API_KEY` or `TAVILY_API_KEY` is absent, the API routes return typed `503` `provider_not_configured` responses and the planner UI displays setup guidance while remaining fully usable in **Local Fixture Mode**.
+- **Server-only secrets:** Provider API keys are read only inside server modules (`src/lib/planner/openai-research.ts` and `src/lib/planner/tavily-discovery.ts`) called by Route Handlers (`src/app/api/planner/**/route.ts`). Never expose secrets via `NEXT_PUBLIC_` variables or client components.
+- **Human theological review:** All live lexical entries and ranked song recommendations start with `pending_review` status and uncertainty/verification notes.
+- **Copyright-safe song metadata:** External song discovery stores titles, artists, sanitized theme metadata, relevance explanations, and external links only—never copyrighted lyrics or audio files. Team-added custom songs stay isolated from recommendations and external discovery updates.
 
-## Learn More
+## Verification
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run lint
+npm run build
+node --test src/lib/planner/providers.test.ts
+```

@@ -2,21 +2,33 @@
 
 import { useRef, useState } from "react";
 import {
+  PLANNER_POLICY,
+} from "@/lib/planner/providers";
+import {
+  localFixtureResearchProvider,
+  localFixtureSongProvider,
+} from "@/lib/planner/fixtures";
+import {
   CustomSong,
   HumanReviewStatus,
   KeywordRole,
   KeywordStructure,
   OriginalLanguageStudy,
+  OriginalStudyApiResponse,
   PassageFocus,
   PlanApprovalStatus,
   PlannerSectionId,
   PlannerUserRole,
   RelatedVerse,
+  SongDiscoveryApiResponse,
   TeamRemarks,
   WorshipMessagePlan,
 } from "@/lib/planner/types";
 import { PassageSection } from "./PassageSection";
-import { OriginalStudySection } from "./OriginalStudySection";
+import {
+  OriginalStudySection,
+  type ProviderUiState,
+} from "./OriginalStudySection";
 import { KeywordsSection } from "./KeywordsSection";
 import { SongsDiscoverySection } from "./SongsDiscoverySection";
 import { CustomSongsSection } from "./CustomSongsSection";
@@ -54,9 +66,27 @@ export function WorshipPlannerWorkspace({
     useState<PlannerSectionId>("passage");
   const [viewMode, setViewMode] = useState<"all" | "focused">("all");
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [studyModeByPlanId, setStudyModeByPlanId] = useState<
+    Record<string, "fixture" | "live">
+  >({});
+  const [songsModeByPlanId, setSongsModeByPlanId] = useState<
+    Record<string, "fixture" | "live">
+  >({});
+  const [studyProviderStateByPlanId, setStudyProviderStateByPlanId] = useState<
+    Record<string, ProviderUiState>
+  >({});
+  const [songsProviderStateByPlanId, setSongsProviderStateByPlanId] = useState<
+    Record<string, ProviderUiState>
+  >({});
   const nextIdCounterRef = useRef(1);
 
   const plan = plansById[activePlanId] ?? initialPlans[0];
+  const currentStudyMode = studyModeByPlanId[plan.id] ?? "fixture";
+  const currentSongsMode = songsModeByPlanId[plan.id] ?? "fixture";
+  const currentStudyProviderState: ProviderUiState =
+    studyProviderStateByPlanId[plan.id] ?? { status: "idle" };
+  const currentSongsProviderState: ProviderUiState =
+    songsProviderStateByPlanId[plan.id] ?? { status: "idle" };
 
   const updateCurrentPlan = (
     updater: (current: WorshipMessagePlan) => WorshipMessagePlan
@@ -310,6 +340,211 @@ export function WorshipPlannerWorkspace({
     updateCurrentPlan((current) => ({ ...current, activeRole }));
   };
 
+  const handleRunLiveOriginalStudy = async () => {
+    const targetPlanId = plan.id;
+    setStudyProviderStateByPlanId((prev) => ({
+      ...prev,
+      [targetPlanId]: { status: "loading" },
+    }));
+
+    try {
+      const response = await fetch("/api/planner/original-study", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          passage: plan.passage,
+          translation: plan.passage.translation,
+        }),
+      });
+
+      const payload = (await response.json()) as OriginalStudyApiResponse;
+      if (!response.ok || !payload.ok) {
+        if (!payload.ok && payload.code === "provider_not_configured") {
+          setStudyProviderStateByPlanId((prev) => ({
+            ...prev,
+            [targetPlanId]: {
+              status: "not_configured",
+              message: payload.message,
+              requiredEnv: payload.requiredEnv,
+              optionalEnv: payload.optionalEnv,
+            },
+          }));
+          return;
+        }
+
+        setStudyProviderStateByPlanId((prev) => ({
+          ...prev,
+          [targetPlanId]: {
+            status: "error",
+            message: !payload.ok
+              ? payload.message
+              : "Unable to load live original-language research.",
+          },
+        }));
+        return;
+      }
+
+      setPlansById((prev) => ({
+        ...prev,
+        [targetPlanId]: {
+          ...prev[targetPlanId],
+          study: payload.study,
+        },
+      }));
+      setStudyModeByPlanId((prev) => ({ ...prev, [targetPlanId]: "live" }));
+      setStudyProviderStateByPlanId((prev) => ({
+        ...prev,
+        [targetPlanId]: { status: "success" },
+      }));
+      setStatusBanner(
+        `Loaded live lexical study draft (${payload.study.entries.length} entries, pending human review).`
+      );
+    } catch {
+      setStudyProviderStateByPlanId((prev) => ({
+        ...prev,
+        [targetPlanId]: {
+          status: "error",
+          message:
+            "Network error while contacting /api/planner/original-study. You can retry or continue with local fixtures.",
+        },
+      }));
+    }
+  };
+
+  const handleFallbackStudyToFixture = async () => {
+    const targetPlanId = plan.id;
+    const fixtureStudy = await localFixtureResearchProvider.researchPassage({
+      passage: plan.passage,
+      translation: plan.passage.translation,
+    });
+    setPlansById((prev) => ({
+      ...prev,
+      [targetPlanId]: {
+        ...prev[targetPlanId],
+        study: structuredClone(fixtureStudy),
+      },
+    }));
+    setStudyModeByPlanId((prev) => ({ ...prev, [targetPlanId]: "fixture" }));
+    setStudyProviderStateByPlanId((prev) => ({
+      ...prev,
+      [targetPlanId]: { status: "idle" },
+    }));
+    setStatusBanner("Switched Original-Language Study to local fixture mode.");
+  };
+
+  const handleRunLiveSongDiscovery = async () => {
+    const targetPlanId = plan.id;
+    setSongsProviderStateByPlanId((prev) => ({
+      ...prev,
+      [targetPlanId]: { status: "loading" },
+    }));
+
+    try {
+      const response = await fetch("/api/planner/song-discovery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          passageId: plan.passage.id,
+          passageReference: plan.passage.reference,
+          coreMessage: plan.passage.coreMessage,
+          keywords: plan.keywords,
+          maxCandidates: PLANNER_POLICY.candidatePoolTargetCount,
+          topPerKeyword: PLANNER_POLICY.topRecommendationsPerKeyword,
+        }),
+      });
+
+      const payload = (await response.json()) as SongDiscoveryApiResponse;
+      if (!response.ok || !payload.ok) {
+        if (!payload.ok && payload.code === "provider_not_configured") {
+          setSongsProviderStateByPlanId((prev) => ({
+            ...prev,
+            [targetPlanId]: {
+              status: "not_configured",
+              message: payload.message,
+              requiredEnv: payload.requiredEnv,
+            },
+          }));
+          return;
+        }
+
+        setSongsProviderStateByPlanId((prev) => ({
+          ...prev,
+          [targetPlanId]: {
+            status: "error",
+            message: !payload.ok
+              ? payload.message
+              : "Unable to run external song discovery.",
+          },
+        }));
+        return;
+      }
+
+      setPlansById((prev) => ({
+        ...prev,
+        [targetPlanId]: {
+          ...prev[targetPlanId],
+          candidatePoolTargetCount: payload.candidatePoolTargetCount,
+          candidatePool: payload.candidatePool,
+          recommendations: payload.recommendations,
+          // customSongs remains strictly isolated and untouched.
+        },
+      }));
+      setSongsModeByPlanId((prev) => ({ ...prev, [targetPlanId]: "live" }));
+      setSongsProviderStateByPlanId((prev) => ({
+        ...prev,
+        [targetPlanId]: { status: "success" },
+      }));
+      setStatusBanner(
+        `Loaded ${payload.candidatePool.length} deduplicated song candidates and ${payload.recommendations.length} ranked recommendations. Custom team songs preserved.`
+      );
+    } catch {
+      setSongsProviderStateByPlanId((prev) => ({
+        ...prev,
+        [targetPlanId]: {
+          status: "error",
+          message:
+            "Network error while contacting /api/planner/song-discovery. You can retry or continue with local fixtures.",
+        },
+      }));
+    }
+  };
+
+  const handleFallbackSongsToFixture = async () => {
+    const targetPlanId = plan.id;
+    const fixtureDiscovery = await localFixtureSongProvider.discoverSongs({
+      passageId: plan.passage.id,
+      passageReference: plan.passage.reference,
+      keywords: plan.keywords,
+      maxCandidates: PLANNER_POLICY.candidatePoolTargetCount,
+      topPerKeyword: PLANNER_POLICY.topRecommendationsPerKeyword,
+    });
+    setPlansById((prev) => ({
+      ...prev,
+      [targetPlanId]: {
+        ...prev[targetPlanId],
+        candidatePoolTargetCount: fixtureDiscovery.candidatePoolTargetCount,
+        candidatePool: structuredClone(fixtureDiscovery.candidatePool),
+        recommendations: structuredClone(fixtureDiscovery.recommendations),
+        // customSongs remains strictly isolated and untouched.
+      },
+    }));
+    setSongsModeByPlanId((prev) => ({ ...prev, [targetPlanId]: "fixture" }));
+    setSongsProviderStateByPlanId((prev) => ({
+      ...prev,
+      [targetPlanId]: { status: "idle" },
+    }));
+    setStatusBanner(
+      "Switched Song Discovery to local fixture catalog (custom team songs preserved)."
+    );
+  };
+
+  const workspaceModeLabel =
+    currentStudyMode === "live" && currentSongsMode === "live"
+      ? "Live Server Providers"
+      : currentStudyMode === "live" || currentSongsMode === "live"
+        ? "Live + Fixture Mode"
+        : "Local Fixtures";
+
   const shouldShowSection = (sectionId: PlannerSectionId) =>
     viewMode === "all" || activeSection === sectionId;
 
@@ -325,7 +560,7 @@ export function WorshipPlannerWorkspace({
                   MVP Shell
                 </span>
                 <span className="rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900">
-                  Local Fixtures · 개역개정 Reference · No Copyrighted Lyrics
+                  {workspaceModeLabel} · 개역개정 Reference · No Copyrighted Lyrics
                 </span>
               </div>
               <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-stone-900">
@@ -469,6 +704,10 @@ export function WorshipPlannerWorkspace({
             <OriginalStudySection
               study={plan.study}
               activeRole={plan.activeRole}
+              sourceMode={currentStudyMode}
+              providerState={currentStudyProviderState}
+              onRunLiveResearch={handleRunLiveOriginalStudy}
+              onFallbackToFixture={handleFallbackStudyToFixture}
               onUpdateStudy={handleStudyChange}
               onApplyTermToKeyword={handleApplyTermToKeyword}
               onPrev={() => navigateToSection("passage")}
@@ -492,6 +731,10 @@ export function WorshipPlannerWorkspace({
               candidatePool={plan.candidatePool}
               recommendations={plan.recommendations}
               selectedSet={plan.selectedSet}
+              sourceMode={currentSongsMode}
+              providerState={currentSongsProviderState}
+              onRunLiveDiscovery={handleRunLiveSongDiscovery}
+              onFallbackToFixture={handleFallbackSongsToFixture}
               onUpdateRecommendationReview={handleUpdateRecommendationReview}
               onToggleSongInSet={(song, sourceType) =>
                 handleToggleSongInSet(song, sourceType)
