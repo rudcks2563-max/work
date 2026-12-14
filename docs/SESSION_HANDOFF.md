@@ -74,4 +74,6 @@ orca worktree create --repo id:0bc8119a-8955-413d-abae-801d8e11eacf --name antig
 - The product is a worship message planner for Worship Leader and Leadership roles.
 - `TASK-20261214-001` is accepted and merged into `main` as the responsive MVP shell.
 - The MVP uses local fixture studies and song metadata only. It does not yet call external lexical research or song catalog providers.
-- Next recommended task: implement server-side original-language research with cited Hebrew/Greek lexical sources, then implement external song discovery and transparent keyword relevance ranking.
+- `TASK-20261214-002` is accepted and merged into `main`; it adds server-only OpenAI lexical research and Tavily song discovery route handlers with typed fallback states.
+- Before live use, add `OPENAI_API_KEY` and `TAVILY_API_KEY` to local/Vercel server environments. Do not place values in Git or chat.
+- Next recommended task: Supabase persistence, authentication, role permissions, rate limiting, and a controlled live smoke test with human review.

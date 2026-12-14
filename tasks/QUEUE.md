@@ -6,7 +6,7 @@ Codex is the lead and assigns tasks here. Antigravity works only on a task marke
 
 ### TASK-20261214-002 — Connect lexical research and external song discovery
 
-- Status: ready-for-review
+- Status: accepted
 - Owner: Antigravity
 - Branch: `rudcks2563-max/task-20261214-002`
 - Handoff: 2026-12-14 11:20 Asia/Seoul
@@ -15,7 +15,7 @@ Codex is the lead and assigns tasks here. Antigravity works only on a task marke
 - Outbox Report: `tasks/outbox/TASK-20261214-002.md`
 - Specification: `tasks/active/TASK-20261214-002.md`
 - Scope: server-only OpenAI lexical research, Tavily song discovery, typed UI loading/error/fallback states
-- Next gate: Codex reviews branch diff, outbox report, and verification results before merge.
+- Next gate: Add server environment keys and create the Supabase persistence/auth task.
 
 ### TASK-20261214-001 — Build the worship message planner MVP shell
 
