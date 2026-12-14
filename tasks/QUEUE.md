@@ -4,6 +4,16 @@ Codex is the lead and assigns tasks here. Antigravity works only on a task marke
 
 ## Active task
 
+### TASK-20261214-003 — Replace OpenAI lexical research with Gemini API
+
+- Status: ready
+- Owner: Antigravity
+- Branch: `rudcks2563-max/task-20261214-003`
+- Handoff: 2026-12-14 23:25 Asia/Seoul
+- Specification: `tasks/active/TASK-20261214-003.md`
+- Scope: Gemini server adapter, lexical research route/UI/tests/docs; Tavily unchanged
+- Next gate: Antigravity claims the task, implements on the task branch, and reports checks
+
 ### TASK-20261214-002 — Connect lexical research and external song discovery
 
 - Status: accepted
