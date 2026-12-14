@@ -46,9 +46,11 @@ export interface LexicalEntry {
   verseRef: string;
   summary: string;
   lexicalSourcePlaceholder: string;
+  lexicalSourceUrl?: string;
   suggestedKeywordCandidate: string;
   reviewStatus: HumanReviewStatus;
   reviewerNote: string;
+  uncertaintyNote?: string;
 }
 
 export interface OriginalLanguageStudy {
@@ -60,6 +62,8 @@ export interface OriginalLanguageStudy {
   overallReviewStatus: HumanReviewStatus;
   reviewedByRole: PlannerUserRole | "Unreviewed";
   entries: LexicalEntry[];
+  generatedAt?: string;
+  modelUsed?: string;
 }
 
 export interface PlannerKeyword {
@@ -85,6 +89,8 @@ export interface SongMetadata {
   artist: string;
   externalUrl: string;
   catalogSourcePlaceholder: string;
+  sourceTitle?: string;
+  sourceDomain?: string;
   keySignature?: string;
   tempoLabel?: string;
   themeSummary: string;
@@ -156,3 +162,41 @@ export interface WorshipMessagePlan {
   relatedVerses: RelatedVerse[];
   remarks: TeamRemarks;
 }
+
+export type PlannerProviderErrorCode =
+  | "invalid_request"
+  | "provider_not_configured"
+  | "upstream_error";
+
+export interface PlannerProviderErrorPayload {
+  ok: false;
+  code: PlannerProviderErrorCode;
+  provider: "openai" | "tavily" | "planner";
+  message: string;
+  requiredEnv?: string[];
+  optionalEnv?: string[];
+}
+
+export interface OriginalStudySuccessPayload {
+  ok: true;
+  mode: "live";
+  study: OriginalLanguageStudy;
+}
+
+export type OriginalStudyApiResponse =
+  | OriginalStudySuccessPayload
+  | PlannerProviderErrorPayload;
+
+export interface SongDiscoverySuccessPayload {
+  ok: true;
+  mode: "live";
+  catalogSourcePlaceholder: string;
+  candidatePoolTargetCount: number;
+  candidatePool: SongCandidate[];
+  recommendations: RecommendedSong[];
+  queriesExecuted: number;
+}
+
+export type SongDiscoveryApiResponse =
+  | SongDiscoverySuccessPayload
+  | PlannerProviderErrorPayload;

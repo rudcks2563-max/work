@@ -10,6 +10,7 @@ import {
   SelectedSetItem,
   SongCandidate,
 } from "@/lib/planner/types";
+import type { ProviderUiState } from "./OriginalStudySection";
 import {
   ReviewStatusBadge,
   ReviewStatusSelect,
@@ -22,6 +23,10 @@ interface SongsDiscoverySectionProps {
   candidatePool: SongCandidate[];
   recommendations: RecommendedSong[];
   selectedSet: SelectedSetItem[];
+  sourceMode: "fixture" | "live";
+  providerState: ProviderUiState;
+  onRunLiveDiscovery: () => void;
+  onFallbackToFixture: () => void;
   onUpdateRecommendationReview: (
     songId: string,
     status: HumanReviewStatus
@@ -50,6 +55,10 @@ export function SongsDiscoverySection({
   candidatePool,
   recommendations,
   selectedSet,
+  sourceMode,
+  providerState,
+  onRunLiveDiscovery,
+  onFallbackToFixture,
   onUpdateRecommendationReview,
   onToggleSongInSet,
   onPrev,
@@ -62,6 +71,8 @@ export function SongsDiscoverySection({
   const [poolRoleFilter, setPoolRoleFilter] = useState<KeywordRole | "all">(
     "all"
   );
+
+  const isLoading = providerState.status === "loading";
 
   const keywordLabelByRole: Record<KeywordRole, string> = {
     primary: keywords.primary.label,
@@ -116,15 +127,132 @@ export function SongsDiscoverySection({
             Top-5 Recommendations &amp; Candidate Pool
           </h2>
           <p className="mt-1 text-sm text-stone-600">
-            Review the top five ranked matches per keyword separately from the
-            broader candidate pool. Songs store metadata, theme summaries, and
-            external links only—never copyrighted lyrics.
+            Run external metadata search across your passage and 1+2 keywords,
+            or work in local fixture mode. Songs store metadata, theme
+            summaries, and external links only—never copyrighted lyrics or audio.
           </p>
         </div>
-        <span className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-medium text-stone-700">
-          Metadata &amp; Links Only · No Lyrics
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+              sourceMode === "live"
+                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                : "border-stone-300 bg-stone-100 text-stone-700"
+            }`}
+          >
+            {sourceMode === "live" ? "Live Tavily Search" : "Local Fixture Mode"}
+          </span>
+          <span className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-xs font-medium text-stone-700">
+            Metadata &amp; Links Only · No Lyrics
+          </span>
+        </div>
       </div>
+
+      {/* Live Discovery Actions & Status */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50/80 p-3.5">
+        <div className="space-y-0.5">
+          <p className="text-xs font-semibold text-stone-900">
+            External Worship Catalog Discovery
+          </p>
+          <p className="text-[11px] text-stone-600">
+            Queries{" "}
+            <code className="rounded bg-stone-200/70 px-1 py-0.5 text-[10px]">
+              /api/planner/song-discovery
+            </code>{" "}
+            for up to {candidatePoolTargetCount} deduplicated candidates and top 5
+            per keyword. Custom team songs stay untouched.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={onRunLiveDiscovery}
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isLoading ? "Searching Song Catalogs..." : "Run Live Song Discovery"}
+          </button>
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={onFallbackToFixture}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-60"
+          >
+            Use Local Fixture Catalog
+          </button>
+        </div>
+      </div>
+
+      {providerState.status === "loading" && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-950"
+        >
+          Searching external worship catalogs via Tavily, deduplicating
+          candidates, and scoring relevance for your 1+2 keywords...
+        </div>
+      )}
+
+      {providerState.status === "not_configured" && (
+        <div
+          role="alert"
+          className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <p className="font-bold uppercase tracking-wide text-amber-900">
+                Provider Not Configured · Staying in Fixture Mode
+              </p>
+              <p className="leading-relaxed">{providerState.message}</p>
+              <p className="font-mono text-[11px] text-amber-900/90">
+                Server env required:{" "}
+                {(providerState.requiredEnv ?? ["TAVILY_API_KEY"]).join(", ")}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onFallbackToFixture}
+              className="shrink-0 rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+            >
+              Restore Local Fixture
+            </button>
+          </div>
+        </div>
+      )}
+
+      {providerState.status === "error" && (
+        <div
+          role="alert"
+          className="mt-3 rounded-xl border border-rose-300 bg-rose-50 p-4 text-xs text-rose-950"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <p className="font-bold uppercase tracking-wide text-rose-900">
+                Song Discovery Request Failed
+              </p>
+              <p className="leading-relaxed">{providerState.message}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onRunLiveDiscovery}
+                className="rounded-lg bg-rose-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
+              >
+                Retry
+              </button>
+              <button
+                type="button"
+                onClick={onFallbackToFixture}
+                className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-900 hover:bg-rose-100"
+              >
+                Use Fixture Fallback
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ZONE A: TOP-5 RECOMMENDATIONS */}
       <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50/25 p-4 sm:p-5">
@@ -140,7 +268,7 @@ export function SongsDiscoverySection({
             </div>
             <p className="mt-1 text-xs text-stone-600">
               Top five matches for each of the three keywords. Each entry shows
-              relevance reasoning, source placeholder, and human-review status.
+              relevance reasoning, catalog source, and human-review status.
             </p>
           </div>
           <span className="text-xs font-medium text-emerald-900">
@@ -184,115 +312,122 @@ export function SongsDiscoverySection({
 
         {/* Top-5 Recommendation Cards */}
         <div className="mt-4 space-y-3">
-          {visibleRecommendations.map((song) => {
-            const inSet = selectedSongIds.has(song.id);
-            const safeLink = isSafeExternalUrl(song.externalUrl);
-            return (
-              <article
-                key={song.id}
-                className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
+          {visibleRecommendations.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-stone-300 bg-white p-4 text-xs text-stone-600">
+              No ranked recommendations loaded for this keyword filter yet. Run
+              live song discovery above or switch to a preset fixture plan.
+            </div>
+          ) : (
+            visibleRecommendations.map((song) => {
+              const inSet = selectedSongIds.has(song.id);
+              const safeLink = isSafeExternalUrl(song.externalUrl);
+              return (
+                <article
+                  key={song.id}
+                  className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex h-6 items-center rounded-md bg-emerald-900 px-2 text-xs font-bold text-white">
+                          #{song.rank}
+                        </span>
+                        <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
+                          {KEYWORD_ROLE_META[song.keywordRole].shortTitle} ·{" "}
+                          {keywordLabelByRole[song.keywordRole]}
+                        </span>
+                        {song.keySignature && (
+                          <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-700">
+                            Key {song.keySignature}
+                          </span>
+                        )}
+                        {song.tempoLabel && (
+                          <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-700">
+                            {song.tempoLabel}
+                          </span>
+                        )}
+                      </div>
+
+                      <h4 className="mt-2 text-base font-semibold text-stone-900">
+                        {song.title}
+                      </h4>
+                      <p className="text-xs font-medium text-stone-600">
+                        {song.artist}
+                      </p>
+                    </div>
+
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex h-6 items-center rounded-md bg-emerald-900 px-2 text-xs font-bold text-white">
-                        #{song.rank}
-                      </span>
-                      <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
-                        {KEYWORD_ROLE_META[song.keywordRole].shortTitle} ·{" "}
-                        {keywordLabelByRole[song.keywordRole]}
-                      </span>
-                      {song.keySignature && (
-                        <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-700">
-                          Key {song.keySignature}
-                        </span>
-                      )}
-                      {song.tempoLabel && (
-                        <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-700">
-                          {song.tempoLabel}
-                        </span>
+                      <ReviewStatusBadge status={song.reviewStatus} />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onToggleSongInSet(
+                            {
+                              id: song.id,
+                              title: song.title,
+                              artist: song.artist,
+                              externalUrl: song.externalUrl,
+                              keywordRole: song.keywordRole,
+                            },
+                            "recommended"
+                          )
+                        }
+                        className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                          inSet
+                            ? "border border-emerald-700 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
+                            : "bg-stone-900 text-white hover:bg-stone-800"
+                        }`}
+                      >
+                        {inSet ? "In Worship Flow (Remove)" : "+ Add to Flow"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <p className="mt-2.5 text-xs leading-relaxed text-stone-700">
+                    <span className="font-semibold text-stone-900">
+                      Theme summary:{" "}
+                    </span>
+                    {song.themeSummary}
+                  </p>
+
+                  <div className="mt-2 rounded-lg border border-amber-200/80 bg-amber-50/50 px-3 py-2 text-xs text-stone-800">
+                    <span className="font-semibold text-amber-950">
+                      Relevance explanation:{" "}
+                    </span>
+                    {song.relevanceExplanation}
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SourcePlaceholderPill
+                        label="Catalog"
+                        text={song.catalogSourcePlaceholder}
+                      />
+                      {safeLink && (
+                        <a
+                          href={song.externalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-800 transition hover:border-emerald-700 hover:text-emerald-900"
+                        >
+                          Reference Link
+                          <span aria-hidden="true">-&gt;</span>
+                        </a>
                       )}
                     </div>
 
-                    <h4 className="mt-2 text-base font-semibold text-stone-900">
-                      {song.title}
-                    </h4>
-                    <p className="text-xs font-medium text-stone-600">
-                      {song.artist}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <ReviewStatusBadge status={song.reviewStatus} />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onToggleSongInSet(
-                          {
-                            id: song.id,
-                            title: song.title,
-                            artist: song.artist,
-                            externalUrl: song.externalUrl,
-                            keywordRole: song.keywordRole,
-                          },
-                          "recommended"
-                        )
+                    <ReviewStatusSelect
+                      status={song.reviewStatus}
+                      onChange={(next) =>
+                        onUpdateRecommendationReview(song.id, next)
                       }
-                      className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                        inSet
-                          ? "border border-emerald-700 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
-                          : "bg-stone-900 text-white hover:bg-stone-800"
-                      }`}
-                    >
-                      {inSet ? "In Worship Flow (Remove)" : "+ Add to Flow"}
-                    </button>
-                  </div>
-                </div>
-
-                <p className="mt-2.5 text-xs leading-relaxed text-stone-700">
-                  <span className="font-semibold text-stone-900">
-                    Theme summary:{" "}
-                  </span>
-                  {song.themeSummary}
-                </p>
-
-                <div className="mt-2 rounded-lg border border-amber-200/80 bg-amber-50/50 px-3 py-2 text-xs text-stone-800">
-                  <span className="font-semibold text-amber-950">
-                    Relevance draft:{" "}
-                  </span>
-                  {song.relevanceExplanation}
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <SourcePlaceholderPill
-                      label="Catalog"
-                      text={song.catalogSourcePlaceholder}
+                      ariaLabel={`Review status for ${song.title}`}
                     />
-                    {safeLink && (
-                      <a
-                        href={song.externalUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-800 transition hover:border-emerald-700 hover:text-emerald-900"
-                      >
-                        Reference Link
-                        <span aria-hidden="true">-&gt;</span>
-                      </a>
-                    )}
                   </div>
-
-                  <ReviewStatusSelect
-                    status={song.reviewStatus}
-                    onChange={(next) =>
-                      onUpdateRecommendationReview(song.id, next)
-                    }
-                    ariaLabel={`Review status for ${song.title}`}
-                  />
-                </div>
-              </article>
-            );
-          })}
+                </article>
+              );
+            })
+          )}
         </div>
       </div>
 
@@ -300,7 +435,7 @@ export function SongsDiscoverySection({
       <div className="my-6 flex items-center gap-3" aria-hidden="true">
         <div className="h-px flex-1 border-t border-dashed border-stone-300" />
         <span className="rounded-full border border-slate-300 bg-slate-100 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-700">
-          Separated Pool · Pre-Ranking Candidates
+          Separated Pool · Deduplicated Candidates
         </span>
         <div className="h-px flex-1 border-t border-dashed border-stone-300" />
       </div>
@@ -314,19 +449,20 @@ export function SongsDiscoverySection({
                 Candidate Pool
               </span>
               <h3 className="text-base font-semibold text-slate-900">
-                Broader Candidate Collection (Unranked Reserve)
+                Broader Candidate Collection (Deduplicated Metadata Pool)
               </h3>
             </div>
             <p className="mt-1 text-xs text-slate-600">
               Visually separated from the Top-5 recommendations above and
-              team-added custom songs below. Future external search collects up
-              to {candidatePoolTargetCount} valid metadata candidates here before
-              ranking.
+              team-added custom songs below. External search collects and
+              deduplicates up to {candidatePoolTargetCount} metadata candidates
+              before ranking.
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-right text-xs">
             <div className="font-semibold text-slate-900">
-              {candidatePool.length} fixture candidates shown
+              {candidatePool.length}{" "}
+              {sourceMode === "live" ? "live" : "fixture"} candidates shown
             </div>
             <div className="text-[11px] text-slate-500">
               Policy target: up to {candidatePoolTargetCount} candidates
