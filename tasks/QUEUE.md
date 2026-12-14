@@ -4,7 +4,14 @@ Codex is the lead and assigns tasks here. Antigravity works only on a task marke
 
 ## Active task
 
-No feature task has been created yet. Start by discussing the product in `docs/PRODUCT_BRIEF.md` with Codex.
+### TASK-20261214-001 — Build the worship message planner MVP shell
+
+- Status: ready
+- Owner: Antigravity
+- Branch: `codex/task-20261214-001`
+- Specification: `tasks/active/TASK-20261214-001.md`
+- Scope: planner UI, typed domain model, local fixtures, and responsive review panels
+- Next gate: Antigravity claims the task, implements on the task branch, and reports lint/build results
 
 ## Task template
 

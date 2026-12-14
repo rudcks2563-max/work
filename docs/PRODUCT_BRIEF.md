@@ -6,7 +6,7 @@ Draft. Codex maintains this document during planning.
 
 ## Product
 
-Working title: `찬양 메시지 플래너`
+Working title: `Praise Message Planner`
 
 ## Goal
 
@@ -19,6 +19,11 @@ Help worship leaders and church leadership turn a Bible passage into a clear mes
 - Database and authentication: Supabase
 - Source control: GitHub
 - Deployment: Vercel
+- Bible translation for the first release: Korean Revised Version (`개역개정`)
+- Original-language study: AI-assisted Hebrew/Greek research using cited lexical references, with human review required
+- Song discovery: external search/catalog collection, storing song metadata and links rather than lyrics
+- Recommendation target: collect up to 100 valid candidates, then rank the top five for each of the three keywords
+- Quality priority: original-language explanation quality and transparent keyword-to-song relevance are release-blocking review areas
 
 ## Scope
 
@@ -54,7 +59,8 @@ Help worship leaders and church leadership turn a Bible passage into a clear mes
 ### Content and safety boundaries
 
 - Store references, summaries, and user-written notes rather than reproducing copyrighted song lyrics.
-- Bible original-language source, translation source, and song catalog source must be chosen before automated research or recommendations are implemented.
+- Use `개역개정` for Korean Bible references and display the exact reference used for every result.
+- Bible original-language source, translation source, and song catalog source must be recorded with every automated result.
 - The original-language explanation must be labeled as AI-assisted research and reviewed by a qualified human.
 - Song recommendations should store metadata and links, not copyrighted lyrics or unauthorized audio.
 - AI-generated recommendations are drafts for human review, not theological or pastoral authority.
@@ -69,9 +75,7 @@ Help worship leaders and church leadership turn a Bible passage into a clear mes
 
 ## Open decisions
 
-- Primary audience: individual worship leader, praise team, or church staff.
+- Primary audience: Worship Leader group and Leadership group.
 - Exact Supabase role model for Worship Leader and Leadership.
-- Bible translation and original-language source.
 - Song catalog/search source and acceptable external links.
-- Whether the first release should collect exactly 100 candidates or stop when fewer valid results exist.
-- Whether AI-assisted original-language research and song ranking are enabled in the first release.
+- Account invitation and approval flow for the two groups.
