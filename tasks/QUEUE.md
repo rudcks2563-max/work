@@ -11,6 +11,7 @@ Codex is the lead and assigns tasks here. Antigravity works only on a task marke
 - Branch: `rudcks2563-max/task-20261214-001` (assigned: `codex/task-20261214-001`)
 - Claimed: 2026-12-14 10:37 Asia/Seoul
 - Implementation Commit: `cc7499b`
+- Review Fix Commit: `e6baa7a`
 - Outbox Report: `tasks/outbox/TASK-20261214-001.md`
 - Specification: `tasks/active/TASK-20261214-001.md`
 - Scope: planner UI, typed domain model, local fixtures, and responsive review panels
