@@ -10,7 +10,7 @@ Working title: `찬양 메시지 플래너`
 
 ## Goal
 
-Help a worship leader or praise team turn a Bible passage into a clear service message, then build a coherent worship set around that message. The first version should reduce the time spent moving between separate notes, Bible searches, song lists, and script drafts.
+Help worship leaders and church leadership turn a Bible passage into a clear message, study the passage in its original language, and build a coherent worship set around the message. The first version should reduce the time spent moving between separate notes, Bible study tools, song lists, and script drafts.
 
 ## Decisions
 
@@ -24,24 +24,39 @@ Help a worship leader or praise team turn a Bible passage into a clear service m
 
 ### MVP core experience
 
-1. Enter or paste the main Bible passage and service context.
-2. Define the intended message in one sentence.
-3. Extract or enter message keywords.
-4. Select songs that match the keywords and message arc.
-5. Collect related Bible passages with references and short relevance notes.
-6. Draft spoken transitions and stage comments for the praise team.
-7. Review the complete plan as one shareable service sheet.
+1. A user in the Worship Leader group or Leadership group enters the main Bible passage.
+2. The system researches the passage's original-language terms and produces a structured explanation of the original-language meaning.
+3. From that explanation, the user confirms one primary keyword and two supporting keywords.
+4. The system collects up to 100 candidate worship songs related to the keywords and ranks the five strongest matches for each keyword.
+5. The praise team can add songs that were not recommended, with a reason or note from the team member.
+6. The user reviews the message, keywords, recommended songs, custom songs, related Bible references, and spoken transitions as one service plan.
+
+### User roles and permissions
+
+- `Worship Leader`: create and edit a plan, request original-language research, set keywords, review recommendations, add custom songs, and draft remarks.
+- `Leadership`: the same planning permissions, with authority to review and approve a plan for use.
+- Other users are out of scope for the MVP until the permission model is confirmed.
+
+### Recommendation behavior
+
+- Recommendations are grouped by primary keyword and each supporting keyword.
+- The interface distinguishes the full candidate pool from the top five per keyword.
+- Each recommendation includes a short relevance explanation, source or catalog reference, and a human-review status.
+- Team-added songs remain visible alongside recommendations and are never silently overwritten.
 
 ### Initial screen model
 
-- A guided planner with sections for passage, message, keywords, songs, related verses, and remarks.
-- A persistent plan summary showing the message and current worship flow.
-- Save a draft locally first; Supabase persistence can be added after the core flow is proven.
+- A guided planner with sections for passage, original-language study, keywords, candidate songs, selected songs, related verses, and remarks.
+- A persistent plan summary showing the message, three-keyword structure, and current worship flow.
+- Supabase authentication and role-based access for Worship Leader and Leadership.
+- Supabase persistence for plans after the first screen flow is validated.
 
 ### Content and safety boundaries
 
 - Store references, summaries, and user-written notes rather than reproducing copyrighted song lyrics.
-- Bible text source and song catalog source must be chosen before automated search or recommendations are implemented.
+- Bible original-language source, translation source, and song catalog source must be chosen before automated research or recommendations are implemented.
+- The original-language explanation must be labeled as AI-assisted research and reviewed by a qualified human.
+- Song recommendations should store metadata and links, not copyrighted lyrics or unauthorized audio.
 - AI-generated recommendations are drafts for human review, not theological or pastoral authority.
 
 ## Non-goals
@@ -50,10 +65,13 @@ Help a worship leader or praise team turn a Bible passage into a clear service m
 - Automatic publishing of lyrics or copyrighted song content.
 - Automatic theological approval or unsupervised service publication.
 - Multi-team collaboration and permissions in the first MVP.
+- Unbounded automatic collection of 100 songs without a defined catalog/source policy.
 
 ## Open decisions
 
 - Primary audience: individual worship leader, praise team, or church staff.
-- First release: local draft-only planner or Supabase-backed saved plans.
-- Bible translation/source and song catalog/source.
-- Whether the first recommendation engine is manual keyword filtering or AI-assisted.
+- Exact Supabase role model for Worship Leader and Leadership.
+- Bible translation and original-language source.
+- Song catalog/search source and acceptable external links.
+- Whether the first release should collect exactly 100 candidates or stop when fewer valid results exist.
+- Whether AI-assisted original-language research and song ranking are enabled in the first release.
