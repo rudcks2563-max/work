@@ -12,7 +12,7 @@
 
 ## 저장소와 기술 스택
 
-- 로컬 경로: `C:\Users\rudck\OneDrive\Desktop\work`
+- 로컬 경로: `D:\work`
 - GitHub 원격: `https://github.com/rudcks2563-max/work.git`
 - 기본 브랜치: `main`
 - 최신 확인 커밋: `4ce17b7 docs: add project retrospective quality loop`
