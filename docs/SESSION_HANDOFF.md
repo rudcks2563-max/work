@@ -69,3 +69,9 @@ orca worktree create --repo id:0bc8119a-8955-413d-abae-801d8e11eacf --name antig
 - `.env.local`, DB 비밀번호, API 키, OAuth 코드, service-role key, Vercel token은 출력·커밋·보고서에 포함하지 않는다.
 - 기능 개발 전 `docs/PRODUCT_BRIEF.md`에서 제품 목표와 수용 기준을 확정한다.
 - 기능 완료 후 lint/build/테스트/배포 확인을 수행하고, 실패 원인과 성공한 방법을 `docs/PROJECT_RETROSPECTIVE.md`에 기록한다.
+## Current product progress (2026-12-14)
+
+- The product is a worship message planner for Worship Leader and Leadership roles.
+- `TASK-20261214-001` is accepted and merged into `main` as the responsive MVP shell.
+- The MVP uses local fixture studies and song metadata only. It does not yet call external lexical research or song catalog providers.
+- Next recommended task: implement server-side original-language research with cited Hebrew/Greek lexical sources, then implement external song discovery and transparent keyword relevance ranking.
