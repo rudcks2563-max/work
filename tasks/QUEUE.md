@@ -6,7 +6,7 @@ Codex is the lead and assigns tasks here. Antigravity works only on a task marke
 
 ### TASK-20261214-003 — Replace OpenAI lexical research with Gemini API
 
-- Status: ready-for-review
+- Status: accepted
 - Owner: Antigravity
 - Branch: `rudcks2563-max/task-20261214-003`
 - Handoff: 2026-12-14 23:25 Asia/Seoul
@@ -15,7 +15,7 @@ Codex is the lead and assigns tasks here. Antigravity works only on a task marke
 - Outbox Report: `tasks/outbox/TASK-20261214-003.md`
 - Specification: `tasks/active/TASK-20261214-003.md`
 - Scope: Gemini server adapter, lexical research route/UI/tests/docs; Tavily unchanged
-- Next gate: Codex reviews branch diff, outbox report, and verification results before merging to `main`
+- Next gate: Add `GEMINI_API_KEY` to local/Vercel environments and plan Supabase persistence/auth.
 
 ### TASK-20261214-002 — Connect lexical research and external song discovery
 

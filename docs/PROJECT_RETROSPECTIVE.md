@@ -42,3 +42,9 @@ List only lessons that are repeatable beyond this project. The lead agent may pr
 
 - [x] Keep external provider credentials server-only and make missing-key behavior a first-class tested state.
 - [x] Require human-review status and source/uncertainty fields for AI-assisted theological research.
+
+## Milestone update — 2026-12-15
+
+- Gemini replaced the OpenAI lexical adapter without changing the planner route contract or the Tavily song-search boundary.
+- Evidence: `tasks/reviews/TASK-20261214-003.md`, `tasks/outbox/TASK-20261214-003.md`, 6 focused tests passed, `npm run lint`, and `npm run build`.
+- Deferred: entering `GEMINI_API_KEY`, live smoke testing, and Supabase persistence/auth.

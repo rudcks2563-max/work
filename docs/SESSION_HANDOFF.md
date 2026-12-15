@@ -77,3 +77,10 @@ orca worktree create --repo id:0bc8119a-8955-413d-abae-801d8e11eacf --name antig
 - `TASK-20261214-002` is accepted and merged into `main`; it adds server-only OpenAI lexical research and Tavily song discovery route handlers with typed fallback states.
 - Before live use, add `OPENAI_API_KEY` and `TAVILY_API_KEY` to local/Vercel server environments. Do not place values in Git or chat.
 - Next recommended task: Supabase persistence, authentication, role permissions, rate limiting, and a controlled live smoke test with human review.
+
+## Current product progress (2026-12-15)
+
+- `TASK-20261214-003` is accepted and merged into `main`; original-language research now uses the server-only Gemini adapter.
+- OpenAI is no longer required by runtime code, UI, or project environment documentation.
+- Before live use, add `GEMINI_API_KEY` to `.env.local` and Vercel server environments. Tavily still requires `TAVILY_API_KEY` for external song discovery.
+- Next recommended task: controlled live smoke testing, then Supabase persistence, authentication, and role permissions.
