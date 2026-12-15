@@ -115,7 +115,7 @@ export function OriginalStudySection({
                 : "border-stone-300 bg-stone-100 text-stone-700"
             }`}
           >
-            {sourceMode === "live" ? "Live Server Research" : "Local Fixture Mode"}
+            {sourceMode === "live" ? "Live Gemini Research" : "Local Fixture Mode"}
           </span>
           <ReviewStatusBadge status={study.overallReviewStatus} />
         </div>
@@ -125,7 +125,7 @@ export function OriginalStudySection({
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50/80 p-3.5">
         <div className="space-y-0.5">
           <p className="text-xs font-semibold text-stone-900">
-            Server Lexical Research Provider
+            Server Lexical Research Provider · Gemini API
           </p>
           <p className="text-[11px] text-stone-600">
             Sends passage, <span className="font-semibold">개역개정</span>{" "}
@@ -164,7 +164,7 @@ export function OriginalStudySection({
           className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-950"
         >
           Requesting structured Hebrew/Greek lexical draft from server-side
-          OpenAI research provider...
+          Gemini API research provider...
         </div>
       )}
 
@@ -181,7 +181,7 @@ export function OriginalStudySection({
               <p className="leading-relaxed">{providerState.message}</p>
               <p className="font-mono text-[11px] text-amber-900/90">
                 Server env required:{" "}
-                {(providerState.requiredEnv ?? ["OPENAI_API_KEY"]).join(", ")}
+                {(providerState.requiredEnv ?? ["GEMINI_API_KEY"]).join(", ")}
                 {providerState.optionalEnv?.length
                   ? ` (optional: ${providerState.optionalEnv.join(", ")})`
                   : ""}

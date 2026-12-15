@@ -397,7 +397,7 @@ export function WorshipPlannerWorkspace({
         [targetPlanId]: { status: "success" },
       }));
       setStatusBanner(
-        `Loaded live lexical study draft (${payload.study.entries.length} entries, pending human review).`
+        `Loaded live Gemini lexical study draft (${payload.study.entries.length} entries, pending human review).`
       );
     } catch {
       setStudyProviderStateByPlanId((prev) => ({

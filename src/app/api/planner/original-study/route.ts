@@ -1,4 +1,4 @@
-import { runOpenAIOriginalStudy } from "../../../../lib/planner/openai-research";
+import { runGeminiOriginalStudy } from "../../../../lib/planner/gemini-research";
 import type { OriginalStudyApiResponse } from "../../../../lib/planner/types";
 import { parseOriginalStudyRequest } from "../../../../lib/planner/validation";
 
@@ -22,7 +22,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const result = await runOpenAIOriginalStudy(parsed.value);
+    const result = await runGeminiOriginalStudy(parsed.value);
     if (!result.ok) {
       return Response.json(result.error, { status: result.status });
     }
@@ -37,7 +37,7 @@ export async function POST(request: Request): Promise<Response> {
     const errorPayload: OriginalStudyApiResponse = {
       ok: false,
       code: "upstream_error",
-      provider: "openai",
+      provider: "gemini",
       message:
         "Unexpected server error while running original-language research. Please retry or use local fixture mode.",
     };
