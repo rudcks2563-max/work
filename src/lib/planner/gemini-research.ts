@@ -9,11 +9,12 @@ import {
   type ValidatedOriginalStudyInput,
 } from "./validation";
 
-const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";
-const DEFAULT_OPENAI_RESEARCH_MODEL = "gpt-4.1-mini";
+const GEMINI_API_BASE_URL =
+  "https://generativelanguage.googleapis.com/v1beta/models";
+const DEFAULT_GEMINI_RESEARCH_MODEL = "gemini-3.8-flash";
 const REQUEST_TIMEOUT_MS = 30_000;
 
-export interface OpenAIAdapterOptions {
+export interface GeminiAdapterOptions {
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
 }
@@ -109,36 +110,66 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function extractResponsesOutputText(payload: unknown): {
+function extractGeminiOutputText(payload: unknown): {
   text: string | null;
-  refusal: string | null;
+  blockedReason: string | null;
 } {
   if (!isRecord(payload)) {
-    return { text: null, refusal: null };
+    return { text: null, blockedReason: null };
   }
 
-  if (typeof payload.output_text === "string" && payload.output_text.trim()) {
-    return { text: payload.output_text, refusal: null };
+  if (
+    isRecord(payload.promptFeedback) &&
+    typeof payload.promptFeedback.blockReason === "string" &&
+    payload.promptFeedback.blockReason.trim()
+  ) {
+    return { text: null, blockedReason: payload.promptFeedback.blockReason };
   }
 
-  if (!Array.isArray(payload.output)) {
-    return { text: null, refusal: null };
+  if (!Array.isArray(payload.candidates) || payload.candidates.length === 0) {
+    return { text: null, blockedReason: null };
   }
 
-  for (const item of payload.output) {
-    if (!isRecord(item) || !Array.isArray(item.content)) continue;
-    for (const part of item.content) {
-      if (!isRecord(part)) continue;
-      if (part.type === "refusal" && typeof part.refusal === "string") {
-        return { text: null, refusal: part.refusal };
-      }
-      if (part.type === "output_text" && typeof part.text === "string") {
-        return { text: part.text, refusal: null };
-      }
+  const firstCandidate = payload.candidates[0];
+  if (!isRecord(firstCandidate)) {
+    return { text: null, blockedReason: null };
+  }
+
+  const finishReason =
+    typeof firstCandidate.finishReason === "string"
+      ? firstCandidate.finishReason
+      : null;
+  if (
+    finishReason === "SAFETY" ||
+    finishReason === "RECITATION" ||
+    finishReason === "PROHIBITED_CONTENT" ||
+    finishReason === "BLOCKLIST" ||
+    finishReason === "SPII"
+  ) {
+    return { text: null, blockedReason: finishReason };
+  }
+
+  if (
+    !isRecord(firstCandidate.content) ||
+    !Array.isArray(firstCandidate.content.parts)
+  ) {
+    return { text: null, blockedReason: null };
+  }
+
+  const textParts: string[] = [];
+  for (const part of firstCandidate.content.parts) {
+    if (!isRecord(part)) continue;
+    if (part.thought === true) continue;
+    if (typeof part.text === "string" && part.text.trim()) {
+      textParts.push(part.text);
     }
   }
 
-  return { text: null, refusal: null };
+  if (textParts.length === 0) {
+    return { text: null, blockedReason: null };
+  }
+
+  return { text: textParts.join(""), blockedReason: null };
 }
 
 function readNonEmptyString(value: unknown): string | null {
@@ -237,7 +268,7 @@ function validateAndNormalizeStudyPayload(
 
   return {
     passageId: input.passageId,
-    providerLabel: `OpenAI Responses API (${modelUsed}) · AI-Assisted Draft (Requires Human Review)`,
+    providerLabel: `Gemini API (${modelUsed}) · AI-Assisted Draft (Requires Human Review)`,
     translationSource: input.translation,
     lexicalReferencePlaceholder: lexicalReferenceSummary,
     researchSummary: `${researchSummary} Verification focus: ${verificationGuidance}`,
@@ -249,14 +280,14 @@ function validateAndNormalizeStudyPayload(
   };
 }
 
-export async function runOpenAIOriginalStudy(
+export async function runGeminiOriginalStudy(
   input: ValidatedOriginalStudyInput,
-  options: OpenAIAdapterOptions = {}
+  options: GeminiAdapterOptions = {}
 ): Promise<ServerAdapterResult<OriginalLanguageStudy>> {
   const env = options.env ?? process.env;
   const fetchImpl = options.fetchImpl ?? fetch;
 
-  const apiKey = env.OPENAI_API_KEY?.trim();
+  const apiKey = env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return {
       ok: false,
@@ -264,39 +295,40 @@ export async function runOpenAIOriginalStudy(
       error: {
         ok: false,
         code: "provider_not_configured",
-        provider: "openai",
+        provider: "gemini",
         message:
-          "OPENAI_API_KEY is not configured on the server. Add it to .env.local or deployment environment settings to run live original-language research, or continue using the local fixture draft.",
-        requiredEnv: ["OPENAI_API_KEY"],
-        optionalEnv: ["OPENAI_RESEARCH_MODEL"],
+          "GEMINI_API_KEY is not configured on the server. Add it to .env.local or deployment environment settings to run live original-language research, or continue using the local fixture draft.",
+        requiredEnv: ["GEMINI_API_KEY"],
+        optionalEnv: ["GEMINI_RESEARCH_MODEL"],
       },
     };
   }
 
   const model =
-    env.OPENAI_RESEARCH_MODEL?.trim() || DEFAULT_OPENAI_RESEARCH_MODEL;
+    env.GEMINI_RESEARCH_MODEL?.trim() || DEFAULT_GEMINI_RESEARCH_MODEL;
+  const endpointUrl = `${GEMINI_API_BASE_URL}/${encodeURIComponent(model)}:generateContent`;
 
   let response: Response;
   try {
-    response = await fetchImpl(OPENAI_RESPONSES_URL, {
+    response = await fetchImpl(endpointUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+        "x-goog-api-key": apiKey,
       },
       body: JSON.stringify({
-        model,
-        input: [
-          { role: "system", content: buildSystemPrompt() },
-          { role: "user", content: buildUserPrompt(input) },
-        ],
-        text: {
-          format: {
-            type: "json_schema",
-            name: "original_language_study",
-            strict: true,
-            schema: ORIGINAL_STUDY_SCHEMA,
+        systemInstruction: {
+          parts: [{ text: buildSystemPrompt() }],
+        },
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: buildUserPrompt(input) }],
           },
+        ],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseJsonSchema: ORIGINAL_STUDY_SCHEMA,
         },
       }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -308,9 +340,9 @@ export async function runOpenAIOriginalStudy(
       error: {
         ok: false,
         code: "upstream_error",
-        provider: "openai",
+        provider: "gemini",
         message:
-          "Unable to reach the OpenAI research service in time. Please retry or use the local fixture draft.",
+          "Unable to reach the Gemini research service in time. Please retry or use the local fixture draft.",
       },
     };
   }
@@ -318,10 +350,10 @@ export async function runOpenAIOriginalStudy(
   if (!response.ok) {
     const statusHint =
       response.status === 401 || response.status === 403
-        ? "Server OpenAI credentials were rejected by the provider."
+        ? "Server Gemini credentials were rejected by the provider."
         : response.status === 429
-          ? "OpenAI rate limit or quota was reached."
-          : `OpenAI research request failed with upstream status ${response.status}.`;
+          ? "Gemini rate limit or quota was reached."
+          : `Gemini research request failed with upstream status ${response.status}.`;
 
     return {
       ok: false,
@@ -329,7 +361,7 @@ export async function runOpenAIOriginalStudy(
       error: {
         ok: false,
         code: "upstream_error",
-        provider: "openai",
+        provider: "gemini",
         message: `${statusHint} Please check server configuration or retry later.`,
       },
     };
@@ -345,24 +377,24 @@ export async function runOpenAIOriginalStudy(
       error: {
         ok: false,
         code: "upstream_error",
-        provider: "openai",
+        provider: "gemini",
         message:
-          "OpenAI returned an unreadable response payload. Please retry or switch to fixture mode.",
+          "Gemini returned an unreadable response payload. Please retry or switch to fixture mode.",
       },
     };
   }
 
-  const { text, refusal } = extractResponsesOutputText(upstreamPayload);
-  if (refusal || !text) {
+  const { text, blockedReason } = extractGeminiOutputText(upstreamPayload);
+  if (blockedReason || !text) {
     return {
       ok: false,
       status: 502,
       error: {
         ok: false,
         code: "upstream_error",
-        provider: "openai",
+        provider: "gemini",
         message:
-          "OpenAI did not return a structured lexical study draft for this passage. Please refine the passage reference or use fixture mode.",
+          "Gemini did not return a structured lexical study draft for this passage. Please refine the passage reference or use fixture mode.",
       },
     };
   }
@@ -377,9 +409,9 @@ export async function runOpenAIOriginalStudy(
       error: {
         ok: false,
         code: "upstream_error",
-        provider: "openai",
+        provider: "gemini",
         message:
-          "OpenAI returned malformed JSON for the lexical study schema. Please retry.",
+          "Gemini returned malformed JSON for the lexical study schema. Please retry.",
       },
     };
   }
@@ -396,9 +428,9 @@ export async function runOpenAIOriginalStudy(
       error: {
         ok: false,
         code: "upstream_error",
-        provider: "openai",
+        provider: "gemini",
         message:
-          "OpenAI lexical study output failed schema validation. Please retry or switch to fixture mode.",
+          "Gemini lexical study output failed schema validation. Please retry or switch to fixture mode.",
       },
     };
   }

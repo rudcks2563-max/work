@@ -171,7 +171,7 @@ export type PlannerProviderErrorCode =
 export interface PlannerProviderErrorPayload {
   ok: false;
   code: PlannerProviderErrorCode;
-  provider: "openai" | "tavily" | "planner";
+  provider: "gemini" | "tavily" | "planner";
   message: string;
   requiredEnv?: string[];
   optionalEnv?: string[];

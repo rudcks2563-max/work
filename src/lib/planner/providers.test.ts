@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { localFixtureSongProvider } from "./fixtures";
-import { runOpenAIOriginalStudy } from "./openai-research";
+import { runGeminiOriginalStudy } from "./gemini-research";
 import { runTavilySongDiscovery } from "./tavily-discovery";
 import {
   canonicalizeSongUrl,
@@ -115,12 +115,14 @@ test("missing API keys return 503 provider_not_configured without crashing", asy
   });
   assert.equal(parsedStudy.ok, true);
   if (parsedStudy.ok) {
-    const res = await runOpenAIOriginalStudy(parsedStudy.value, { env: {} });
+    const res = await runGeminiOriginalStudy(parsedStudy.value, { env: {} });
     assert.equal(res.ok, false);
     if (!res.ok) {
       assert.equal(res.status, 503);
       assert.equal(res.error.code, "provider_not_configured");
-      assert.deepEqual(res.error.requiredEnv, ["OPENAI_API_KEY"]);
+      assert.equal(res.error.provider, "gemini");
+      assert.deepEqual(res.error.requiredEnv, ["GEMINI_API_KEY"]);
+      assert.deepEqual(res.error.optionalEnv, ["GEMINI_RESEARCH_MODEL"]);
     }
   }
 
@@ -146,7 +148,7 @@ test("missing API keys return 503 provider_not_configured without crashing", asy
   }
 });
 
-test("OpenAI adapter validates structured output, enforces pending_review, and never leaks secrets on upstream error", async () => {
+test("Gemini adapter validates structured output, enforces pending_review, handles malformed output, and never leaks secrets on upstream error", async () => {
   const parsed = parseOriginalStudyRequest({
     passageReference: "시편 23:1-6",
     translation: "개역개정",
@@ -155,62 +157,94 @@ test("OpenAI adapter validates structured output, enforces pending_review, and n
   assert.equal(parsed.ok, true);
   if (!parsed.ok) return;
 
-  const secretKey = "sk-test-secret-do-not-leak";
-  const goodRes = await runOpenAIOriginalStudy(parsed.value, {
-    env: { OPENAI_API_KEY: secretKey, OPENAI_RESEARCH_MODEL: "gpt-4.1-mini" },
-    fetchImpl: async () =>
-      new Response(
+  const secretKey = "AIzaTestSecretDoNotLeak12345";
+  let capturedUrl = "";
+  let capturedApiKeyHeader: string | null = null;
+  let capturedBody: Record<string, unknown> | null = null;
+
+  const validStudyJson = {
+    researchSummary: "Shepherd metaphor in Psalm 23.",
+    lexicalReferenceSummary: "BDB / Strong's OT Lexicon",
+    verificationGuidance: "Verify verb stem and 개역개정 phrasing.",
+    entries: [
+      {
+        language: "hebrew",
+        lemma: "רָעָה",
+        transliteration: "ra'ah",
+        koreanGloss: "목자 되심",
+        englishGloss: "to shepherd",
+        verseRef: "시편 23:1 (개역개정)",
+        summary: "Active covenantal caretaking.",
+        lexicalSourceCitation: "Strong's H7462 / BDB",
+        lexicalSourceUrl: "javascript:alert(1)",
+        suggestedKeywordCandidate: "Shepherd's Care (목자의 돌봄)",
+        uncertaintyNote: "Confirm participle nuance.",
+      },
+      {
+        language: "hebrew",
+        lemma: "חָסֵר",
+        transliteration: "chaser",
+        koreanGloss: "부족함이 없다",
+        englishGloss: "to lack",
+        verseRef: "시편 23:1 (개역개정)",
+        summary: "Confident trust in covenant provision.",
+        lexicalSourceCitation: "Strong's H2637",
+        lexicalSourceUrl: "https://biblehub.com/hebrew/2637.htm",
+        suggestedKeywordCandidate: "Sufficiency (부족함 없음)",
+        uncertaintyNote: "Confirm imperfect aspect.",
+      },
+    ],
+  };
+
+  const goodRes = await runGeminiOriginalStudy(parsed.value, {
+    env: {
+      GEMINI_API_KEY: secretKey,
+      GEMINI_RESEARCH_MODEL: "gemini-3.8-flash",
+    },
+    fetchImpl: async (inputUrl, init) => {
+      capturedUrl = String(inputUrl);
+      const headers = new Headers(init?.headers);
+      capturedApiKeyHeader = headers.get("x-goog-api-key");
+      capturedBody =
+        typeof init?.body === "string"
+          ? (JSON.parse(init.body) as Record<string, unknown>)
+          : null;
+
+      return new Response(
         JSON.stringify({
-          output: [
+          candidates: [
             {
-              type: "message",
-              content: [
-                {
-                  type: "output_text",
-                  text: JSON.stringify({
-                    researchSummary: "Shepherd metaphor in Psalm 23.",
-                    lexicalReferenceSummary: "BDB / Strong's OT Lexicon",
-                    verificationGuidance: "Verify verb stem and 개역개정 phrasing.",
-                    entries: [
-                      {
-                        language: "hebrew",
-                        lemma: "רָעָה",
-                        transliteration: "ra'ah",
-                        koreanGloss: "목자 되심",
-                        englishGloss: "to shepherd",
-                        verseRef: "시편 23:1 (개역개정)",
-                        summary: "Active covenantal caretaking.",
-                        lexicalSourceCitation: "Strong's H7462 / BDB",
-                        lexicalSourceUrl: "javascript:alert(1)",
-                        suggestedKeywordCandidate: "Shepherd's Care (목자의 돌봄)",
-                        uncertaintyNote: "Confirm participle nuance.",
-                      },
-                      {
-                        language: "hebrew",
-                        lemma: "חָסֵר",
-                        transliteration: "chaser",
-                        koreanGloss: "부족함이 없다",
-                        englishGloss: "to lack",
-                        verseRef: "시편 23:1 (개역개정)",
-                        summary: "Confident trust in covenant provision.",
-                        lexicalSourceCitation: "Strong's H2637",
-                        lexicalSourceUrl: "https://biblehub.com/hebrew/2637.htm",
-                        suggestedKeywordCandidate: "Sufficiency (부족함 없음)",
-                        uncertaintyNote: "Confirm imperfect aspect.",
-                      },
-                    ],
-                  }),
-                },
-              ],
+              finishReason: "STOP",
+              content: {
+                role: "model",
+                parts: [
+                  { thought: true, text: "Internal reasoning ignored" },
+                  { text: JSON.stringify(validStudyJson) },
+                ],
+              },
             },
           ],
         }),
         { status: 200, headers: { "Content-Type": "application/json" } }
-      ),
+      );
+    },
   });
+
+  assert.equal(
+    capturedUrl,
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
+  );
+  assert.equal(capturedUrl.includes(secretKey), false);
+  assert.equal(capturedApiKeyHeader, secretKey);
+  assert.ok(capturedBody);
+  const genConfig = (capturedBody as Record<string, unknown>)
+    .generationConfig as Record<string, unknown>;
+  assert.equal(genConfig.responseMimeType, "application/json");
+  assert.ok(genConfig.responseJsonSchema);
 
   assert.equal(goodRes.ok, true);
   if (goodRes.ok) {
+    assert.match(goodRes.data.providerLabel, /^Gemini API \(gemini-3\.8-flash\)/);
     assert.equal(goodRes.data.overallReviewStatus, "pending_review");
     assert.equal(goodRes.data.reviewedByRole, "Unreviewed");
     assert.equal(goodRes.data.entries[0].reviewStatus, "pending_review");
@@ -225,8 +259,63 @@ test("OpenAI adapter validates structured output, enforces pending_review, and n
     );
   }
 
-  const failRes = await runOpenAIOriginalStudy(parsed.value, {
-    env: { OPENAI_API_KEY: secretKey },
+  const malformedJsonRes = await runGeminiOriginalStudy(parsed.value, {
+    env: { GEMINI_API_KEY: secretKey },
+    fetchImpl: async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              finishReason: "STOP",
+              content: { parts: [{ text: "{not-valid-json" }] },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ),
+  });
+  assert.equal(malformedJsonRes.ok, false);
+  if (!malformedJsonRes.ok) {
+    assert.equal(malformedJsonRes.status, 502);
+    assert.equal(malformedJsonRes.error.code, "upstream_error");
+    assert.equal(malformedJsonRes.error.provider, "gemini");
+  }
+
+  const invalidSchemaRes = await runGeminiOriginalStudy(parsed.value, {
+    env: { GEMINI_API_KEY: secretKey },
+    fetchImpl: async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              finishReason: "STOP",
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      researchSummary: "Incomplete",
+                      lexicalReferenceSummary: "BDB",
+                      verificationGuidance: "Check",
+                      entries: [],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      ),
+  });
+  assert.equal(invalidSchemaRes.ok, false);
+  if (!invalidSchemaRes.ok) {
+    assert.equal(invalidSchemaRes.status, 502);
+    assert.equal(invalidSchemaRes.error.code, "upstream_error");
+    assert.equal(invalidSchemaRes.error.provider, "gemini");
+  }
+
+  const failRes = await runGeminiOriginalStudy(parsed.value, {
+    env: { GEMINI_API_KEY: secretKey },
     fetchImpl: async () =>
       new Response(`upstream rejected key ${secretKey}`, { status: 401 }),
   });
@@ -234,6 +323,7 @@ test("OpenAI adapter validates structured output, enforces pending_review, and n
   if (!failRes.ok) {
     assert.equal(failRes.status, 502);
     assert.equal(failRes.error.code, "upstream_error");
+    assert.equal(failRes.error.provider, "gemini");
     assert.equal(failRes.error.message.includes(secretKey), false);
   }
 });
@@ -338,10 +428,11 @@ test("song deduplication, 100-cap, top-5 ranking, and no-lyrics / no-audio handl
   assert.equal(primaryRecs[0].reviewStatus, "pending_review");
 });
 
-test("API route handlers return 400 for invalid JSON/input and 503 when keys are absent", async () => {
-  const prevOpenAi = process.env.OPENAI_API_KEY;
+test("API route handlers return 400 for invalid JSON/input, 503 when keys are absent, and 200 on valid Gemini study", async () => {
+  const prevGemini = process.env.GEMINI_API_KEY;
   const prevTavily = process.env.TAVILY_API_KEY;
-  delete process.env.OPENAI_API_KEY;
+  const prevFetch = globalThis.fetch;
+  delete process.env.GEMINI_API_KEY;
   delete process.env.TAVILY_API_KEY;
 
   try {
@@ -365,6 +456,62 @@ test("API route handlers return 400 for invalid JSON/input and 503 when keys are
     assert.equal(missingKeyStudyRes.status, 503);
     const studyJson = await missingKeyStudyRes.json();
     assert.equal(studyJson.code, "provider_not_configured");
+    assert.equal(studyJson.provider, "gemini");
+    assert.deepEqual(studyJson.requiredEnv, ["GEMINI_API_KEY"]);
+
+    process.env.GEMINI_API_KEY = "AIzaRouteTestKey";
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              finishReason: "STOP",
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      researchSummary: "Route test summary.",
+                      lexicalReferenceSummary: "BDB / Strong's",
+                      verificationGuidance: "Check verb stems.",
+                      entries: [
+                        {
+                          language: "hebrew",
+                          lemma: "רָעָה",
+                          transliteration: "ra'ah",
+                          koreanGloss: "목자",
+                          englishGloss: "shepherd",
+                          verseRef: "시편 23:1 (개역개정)",
+                          summary: "Shepherd care.",
+                          lexicalSourceCitation: "BDB",
+                          lexicalSourceUrl: null,
+                          suggestedKeywordCandidate: "Shepherd (목자)",
+                          uncertaintyNote: "Verify form.",
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )) as typeof fetch;
+
+    const okStudyRes = await originalStudyPost(
+      new Request("http://localhost/api/planner/original-study", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          passage: { reference: "시편 23:1-6", translation: "개역개정" },
+        }),
+      })
+    );
+    assert.equal(okStudyRes.status, 200);
+    const okStudyJson = await okStudyRes.json();
+    assert.equal(okStudyJson.ok, true);
+    assert.equal(okStudyJson.mode, "live");
+    assert.match(okStudyJson.study.providerLabel, /^Gemini API/);
 
     const badSongReq = await songDiscoveryPost(
       new Request("http://localhost/api/planner/song-discovery", {
@@ -395,7 +542,10 @@ test("API route handlers return 400 for invalid JSON/input and 503 when keys are
     const songJson = await missingKeySongRes.json();
     assert.equal(songJson.code, "provider_not_configured");
   } finally {
-    if (prevOpenAi !== undefined) process.env.OPENAI_API_KEY = prevOpenAi;
+    globalThis.fetch = prevFetch;
+    if (prevGemini !== undefined) process.env.GEMINI_API_KEY = prevGemini;
+    else delete process.env.GEMINI_API_KEY;
     if (prevTavily !== undefined) process.env.TAVILY_API_KEY = prevTavily;
+    else delete process.env.TAVILY_API_KEY;
   }
 });
